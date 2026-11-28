@@ -466,26 +466,25 @@
 
       /* School days per month: key → [days_this_month, cumulative]
 
-         PDF 와 1일 차이가 나는 이유: PDF 는 9월 칸에 8월 31일(개학식)을 그려
-         넣고 9월 학사일수에 포함해 18일로 센다. 이 달력은 9월 격자에 9월
-         날짜만 표시하므로, 화면에서 셀 수 있는 대로 9월을 17일로 둔다.
-         (9월 평일 22 − 추석방학 5 = 17) 그만큼 이후 모든 누계가 PDF 보다
-         1 작고, 연간 총계는 180일이 된다.
+         9월이 18일인 것은 8/31 개학식이 1일차로 포함되기 때문이다.
+         9월 격자에는 9월 날짜만 그려지므로 격자만 세면 17일(평일 22 −
+         추석방학 5)이고, 나머지 1일은 카드 목록의 "8/31 개학식" 항목이
+         설명한다. PDF 의 월별 누계와 그대로 일치한다.
 
-         12월도 PDF 표기(20일)와 다른데, 이쪽은 PDF 자체 오기로 보인다.
+         12월만 PDF 표기(20일)와 다른데, 이쪽은 PDF 자체 오기로 보인다.
          12월 평일 23 − 겨울방학 5 − 크리스마스 1 − 재량휴일 1 = 16 이고,
-         PDF 의 누계 역시 16 을 전제로 맞물린다. */
+         PDF 의 누계 71 역시 16 을 전제로 맞물린다. */
       schoolDays: {
-        '2026-09': [17, 17],
-        '2026-10': [17, 34],
-        '2026-11': [20, 54],
-        '2026-12': [16, 70],
-        '2027-01': [20, 90],
-        '2027-02': [10, 100],
-        '2027-03': [22, 122],
-        '2027-04': [22, 144],
-        '2027-05': [17, 161],
-        '2027-06': [19, 180],
+        '2026-09': [18, 18],
+        '2026-10': [17, 35],
+        '2026-11': [20, 55],
+        '2026-12': [16, 71],
+        '2027-01': [20, 91],
+        '2027-02': [10, 101],
+        '2027-03': [22, 123],
+        '2027-04': [22, 145],
+        '2027-05': [17, 162],
+        '2027-06': [19, 181],
       },
 
       /* Events
@@ -494,7 +493,10 @@
          label: Korean text  |  en: English text
       */
       events: [
-        { date:'2026-08-31', label:'BDS 새학기 개학식',               en:'New Semester Opening',                    type:'school' },
+        // 8/31 개학식은 학사일수 1일차이지만 9월 격자에는 칸이 없다.
+        // showIn 으로 9월 카드 목록에 싣는다(PDF 도 9월 칸에 함께 표기).
+        { date:'2026-08-31', showIn:'2026-09',
+                             label:'BDS 새학기 개학식',               en:'New Semester Opening',                    type:'school' },
         { date:'2026-09-21', dateEnd:'2026-09-25',
                              label:'추석방학',                          en:'Chuseok Holiday Break',                  type:'break' },
         { date:'2026-10-05', label:'개천절 대체휴무일',                en:'National Foundation Day (Substitute)',     type:'holiday' },
@@ -566,9 +568,15 @@
     }
 
     /* Format date range for event list */
-    function fmtRange(ev) {
+    function fmtRange(ev, key) {
       const lang = getLang();
       const d1 = parseInt(ev.date.slice(8));
+      // Listed on another month's card: show the month too, so "31" on the
+      // September card does not read as September 31.
+      if (key && ev.date.slice(0,7) !== key) {
+        const m = parseInt(ev.date.slice(5,7));
+        return lang === 'ko' ? `${m}/${d1}` : `${m}/${d1}`;
+      }
       if (!ev.dateEnd) return lang === 'ko' ? `${d1}일` : `${d1}`;
       const d2 = parseInt(ev.dateEnd.slice(8));
       const m2 = parseInt(ev.dateEnd.slice(5,7));
@@ -655,7 +663,8 @@
       card.appendChild(footer);
 
       /* Events list: starting this month + continuing from previous */
-      const startingEvs    = CALENDAR_DATA.events.filter(ev => ev.date.startsWith(key));
+      // showIn lets an event sit on another month's card (see 8/31 개학식).
+      const startingEvs    = CALENDAR_DATA.events.filter(ev => (ev.showIn || ev.date.slice(0,7)) === key);
       const continuingEvs  = CALENDAR_DATA.events.filter(ev =>
         ev.dateEnd &&
         ev.date.slice(0,7) < key &&
@@ -680,7 +689,7 @@
           const li = document.createElement('li');
           li.className = `ev-item ev-${ev.type}`;
           li.innerHTML = `<span class="ev-dot"></span>
-            <span class="ev-date">${fmtRange(ev)}</span>
+            <span class="ev-date">${fmtRange(ev, key)}</span>
             <span class="ev-label">${evLabel(ev)}</span>`;
           ul.appendChild(li);
         });
